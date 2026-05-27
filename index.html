@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project: Rebirth — Army Builder</title>
+<style>
+:root {
+  --bg:#0d0d0f; --surface:#1a1a1f; --surface2:#242428;
+  --border:#333340; --accent:#e8b84b; --accent2:#4b9ee8;
+  --danger:#e84b4b; --text:#e0e0e8; --text-dim:#888898;
+  --green:#4be88a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+header{background:var(--surface);border-bottom:2px solid var(--accent);padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:1.1rem;letter-spacing:2px;text-transform:uppercase;color:var(--accent)}
+header span{color:var(--text-dim);font-size:0.78rem}
+
+.main{padding:20px}
+.army-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.toolbar{display:flex;gap:10px;margin-bottom:20px}
+
+/* CHARACTER CARDS */
+.char-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;cursor:pointer;transition:border-color 0.15s,box-shadow 0.15s}
+.char-card:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)20}
+.char-card.empty{border-style:dashed;opacity:0.55}
+.char-card-header{background:var(--surface2);padding:10px 14px;border-bottom:1px solid var(--border)}
+.slot-num{font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px}
+.char-name{font-size:1rem;font-weight:600}
+.char-class{font-size:0.72rem;color:var(--accent);margin-top:2px}
+.char-card-body{padding:12px 14px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px}
+.stat-row{display:flex;justify-content:space-between;font-size:0.77rem}
+.stat-row .lbl{color:var(--text-dim)}
+.stat-row .val{font-weight:700}
+.char-card-footer{padding:8px 14px;border-top:1px solid var(--border);display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:0.62rem;padding:2px 6px;border-radius:3px;background:var(--surface2);border:1px solid var(--border);color:var(--text-dim)}
+.add-char-btn{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text-dim)}
+.add-char-btn .plus{font-size:2rem}
+.add-char-btn span{font-size:0.82rem}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:10px;width:100%;max-width:960px;margin:auto}
+.modal-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-header h2{font-size:0.95rem;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
+.close-btn{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1.4rem;line-height:1;padding:0 4px}
+.close-btn:hover{color:var(--text)}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);padding:0 20px;background:var(--surface2)}
+.tab{padding:10px 16px;cursor:pointer;font-size:0.78rem;color:var(--text-dim);border-bottom:2px solid transparent;margin-bottom:-1px;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none;padding:20px}
+.tab-content.active{display:block}
+
+/* FORMS */
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:0.72rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px}
+.form-group input[type=text]{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:4px;font-size:0.9rem}
+.form-group input[type=text]:focus{outline:none;border-color:var(--accent)}
+.section-label{font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-bottom:8px;margin-top:14px}
+
+/* SELECT CARDS */
+.select-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.select-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:11px;cursor:pointer;transition:border-color 0.15s}
+.select-card:hover{border-color:var(--accent2)}
+.select-card.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.select-card h4{font-size:0.85rem;margin-bottom:3px}
+.select-card p{font-size:0.7rem;color:var(--text-dim);line-height:1.4}
+.select-card .bonuses{font-size:0.68rem;color:var(--green);margin-top:5px}
+.select-card .sig{font-size:0.65rem;color:var(--accent2);margin-top:3px}
+
+/* STATS */
+.stats-panel{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px}
+.stat-box .sn{font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px}
+.stat-box .sv{font-size:1.3rem;font-weight:700;color:var(--accent);margin-top:1px}
+.stat-box .sf{font-size:0.62rem;color:var(--text-dim);margin-top:1px}
+.core-stats-row{display:flex;gap:12px}
+.core-stat-box{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:11px;text-align:center}
+.core-stat-box h4{font-size:0.72rem;color:var(--text-dim);text-transform:uppercase;margin-bottom:7px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:10px}
+.stepper button{width:26px;height:26px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--text);cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;line-height:1}
+.stepper button:hover{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.stepper .sv{font-size:1.35rem;font-weight:700;min-width:24px;text-align:center}
+.alloc-info{font-size:0.73rem;color:var(--text-dim);margin-bottom:10px}
+.alloc-info span{color:var(--accent);font-weight:600}
+.skills-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.skill-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
+.skill-box .sk-n{font-size:0.68rem;color:var(--text-dim);text-transform:uppercase}
+.skill-box .sk-v{font-size:1.15rem;font-weight:700;color:var(--accent2)}
+
+/* DRILL / FINALIZE */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.fin-btn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;text-align:center;cursor:pointer;transition:border-color 0.15s}
+.fin-btn:hover{border-color:var(--accent)}
+.fin-btn.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.fin-btn.at-max{opacity:0.35;cursor:not-allowed}
+.fin-btn .fn{font-size:0.68rem;color:var(--text-dim)}
+.fin-btn .fv{font-size:1rem;font-weight:700;color:var(--accent2)}
+.finalize-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.drill-row{display:flex;gap:10px}
+
+/* ABILITIES */
+.ability-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto;padding-right:4px}
+.ability-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ability-item{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 11px;cursor:pointer;transition:border-color 0.15s}
+.ability-item:hover{border-color:var(--accent2)}
+.ability-item.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.ability-item.disabled{opacity:0.38;cursor:not-allowed;pointer-events:none}
+.ability-item h4{font-size:0.82rem}
+.ability-item p{font-size:0.7rem;color:var(--text-dim);margin-top:3px;line-height:1.4}
+.fixed-ability{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:11px}
+.fixed-ability h4{font-size:0.85rem;color:var(--accent)}
+.fixed-ability .cost{font-size:0.68rem;color:var(--accent2);margin:3px 0}
+.fixed-ability p{font-size:0.7rem;color:var(--text-dim);line-height:1.4}
+
+/* EQUIPMENT */
+.equip-section{margin-bottom:18px}
+.equip-section h3{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-dim);margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:5px}
+.weapon-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.weapon-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 11px;cursor:pointer;transition:border-color 0.15s}
+.weapon-card:hover{border-color:var(--accent2)}
+.weapon-card.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.weapon-card h4{font-size:0.8rem;margin-bottom:4px}
+.atk-row{font-size:0.68rem;background:var(--surface);padding:4px 7px;border-radius:3px;margin-bottom:3px;line-height:1.5}
+.atk-name{color:var(--accent2);font-weight:600}
+.traits-row{margin-top:5px}
+.trait-tag{display:inline-block;background:var(--surface);border:1px solid var(--border);padding:1px 5px;border-radius:3px;margin:2px 2px 0 0;font-size:0.62rem;color:var(--text-dim)}
+.armor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.armor-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 11px;cursor:pointer;transition:border-color 0.15s}
+.armor-card:hover{border-color:var(--accent2)}
+.armor-card.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.armor-card h4{font-size:0.82rem;margin-bottom:6px}
+.item-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.item-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 9px;cursor:pointer;transition:border-color 0.15s}
+.item-card:hover{border-color:var(--accent2)}
+.item-card.selected{border-color:var(--accent);background:rgba(232,184,75,0.07)}
+.item-card.belt-full{opacity:0.35;cursor:not-allowed;pointer-events:none}
+.item-card h4{font-size:0.75rem;margin-bottom:2px}
+.item-card .ic{font-size:0.65rem;color:var(--accent2)}
+.item-card p{font-size:0.67rem;color:var(--text-dim);margin-top:2px;line-height:1.3}
+
+/* BUTTONS */
+.btn{padding:7px 16px;border-radius:4px;border:none;cursor:pointer;font-size:0.78rem;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;transition:opacity 0.15s}
+.btn:hover{opacity:0.82}
+.btn-primary{background:var(--accent);color:var(--bg)}
+.btn-secondary{background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+.btn-danger{background:var(--danger);color:white}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+hr.div{border:none;border-top:1px solid var(--border);margin:14px 0}
+
+/* COMPLETE indicator */
+.complete-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:5px}
+.incomplete-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--border);margin-right:5px}
+
+@media print{
+  .modal-overlay,.toolbar{display:none!important}
+  body{background:white;color:black}
+  .char-card{border:1px solid #ccc;background:white}
+  .char-card-header,.char-card-body,.char-card-footer{background:white}
+  .stat-row .lbl,.char-class{color:#555}
+  .tag{border:1px solid #ccc;color:#555;background:white}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Project: Rebirth · Army Builder</h1>
+  <span>4-Charakter Squad · Ver 0.2</span>
+</header>
+
+<div class="main">
+  <div class="army-grid" id="armyGrid"></div>
+  <div class="toolbar">
+    <button class="btn btn-secondary" onclick="window.print()">🖨 Print Roster</button>
+    <button class="btn btn-secondary" onclick="doExport()">↓ Export JSON</button>
+    <button class="btn btn-secondary" onclick="doImport()">↑ Import JSON</button>
+    <button class="btn btn-secondary" onclick="resetAll()">⟳ Reset All</button>
+  </div>
+</div>
+
+<!-- EDITOR MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Character Builder</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-danger" id="delBtn" style="display:none;padding:4px 10px;font-size:0.72rem" onclick="deleteChar()">Delete</button>
+        <button class="close-btn" onclick="closeModal()">×</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="identity" onclick="switchTab('identity')">① Identity</div>
+      <div class="tab" data-tab="stats" onclick="switchTab('stats')">② Stats &amp; Skills</div>
+      <div class="tab" data-tab="abilities" onclick="switchTab('abilities')">③ Abilities</div>
+      <div class="tab" data-tab="equipment" onclick="switchTab('equipment')">④ Equipment</div>
+    </div>
+
+    <!-- TAB: IDENTITY -->
+    <div class="tab-content active" id="tab-identity">
+      <div class="form-group">
+        <label>Character Name</label>
+        <input type="text" id="charName" placeholder="Enter name…" oninput="EC.name=this.value">
+      </div>
+      <div class="section-label">Branch</div>
+      <div class="select-grid" id="branchGrid"></div>
+      <div class="section-label">Designation</div>
+      <div class="select-grid" id="desigGrid"></div>
+    </div>
+
+    <!-- TAB: STATS -->
+    <div class="tab-content" id="tab-stats">
+      <div class="section-label">Core Stats — Verteile +2 auf einen, +1 auf einen anderen (Basis: 1)</div>
+      <div class="alloc-info">Verbleibende Punkte: <span id="allocLeft">3</span></div>
+      <div class="core-stats-row" style="margin-bottom:14px">
+        <div class="core-stat-box">
+          <h4>Physical</h4>
+          <div class="stepper">
+            <button onclick="adjStat('physical',-1)">−</button>
+            <div class="sv" id="v-physical">1</div>
+            <button onclick="adjStat('physical',1)">+</button>
+          </div>
+          <div style="font-size:0.65rem;color:var(--text-dim);margin-top:5px">Strength &amp; Fitness</div>
+        </div>
+        <div class="core-stat-box">
+          <h4>Mobility</h4>
+          <div class="stepper">
+            <button onclick="adjStat('mobility',-1)">−</button>
+            <div class="sv" id="v-mobility">1</div>
+            <button onclick="adjStat('mobility',1)">+</button>
+          </div>
+          <div style="font-size:0.65rem;color:var(--text-dim);margin-top:5px">Speed &amp; Finesse</div>
+        </div>
+        <div class="core-stat-box">
+          <h4>Mental</h4>
+          <div class="stepper">
+            <button onclick="adjStat('mental',-1)">−</button>
+            <div class="sv" id="v-mental">1</div>
+            <button onclick="adjStat('mental',1)">+</button>
+          </div>
+          <div style="font-size:0.65rem;color:var(--text-dim);margin-top:5px">Will &amp; Intellect</div>
+        </div>
+      </div>
+      <div class="section-label">Derived Stats</div>
+      <div class="stats-panel" id="derivedPanel"></div>
+      <hr class="div">
+      <div class="section-label">Skills</div>
+      <div class="skills-grid" id="skillsPanel"></div>
+      <hr class="div">
+      <div class="two-col">
+        <div>
+          <div class="section-label">Drill — +1 Kampffertigkeit</div>
+          <div class="drill-row">
+            <div class="fin-btn" id="drill-firearms" onclick="setDrill('firearms')"><div class="fn">Firearms</div><div class="fv" id="dv-firearms">—</div></div>
+            <div class="fin-btn" id="drill-cq" onclick="setDrill('closeQuarters')"><div class="fn">Close Quarters</div><div class="fv" id="dv-cq">—</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="section-label">Finalize — +1 beliebige Skill (max 4)</div>
+          <div class="finalize-grid" id="finalizeGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ABILITIES -->
+    <div class="tab-content" id="tab-abilities">
+      <div class="two-col">
+        <div>
+          <div class="section-label">Signature Ability (von Designation)</div>
+          <div id="sigDisplay"></div>
+          <div class="section-label" style="margin-top:12px">Designation Ability</div>
+          <div id="desigAbDisplay"></div>
+          <div class="section-label" style="margin-top:12px">Gewählte Passive</div>
+          <div id="chosenPassiveDisplay" style="font-size:0.75rem;color:var(--text-dim)">Noch keine gewählt</div>
+          <div class="section-label" style="margin-top:12px">Gewählte Extra-Ability</div>
+          <div id="chosenAbDisplay" style="font-size:0.75rem;color:var(--text-dim)">Noch keine gewählt</div>
+        </div>
+        <div>
+          <div class="section-label">Wähle 1 Passive</div>
+          <div class="ability-list" id="passivesList"></div>
+        </div>
+      </div>
+      <hr class="div">
+      <div class="section-label">Wähle 1 zusätzliche Ability</div>
+      <div class="ability-grid" id="abilitiesGrid"></div>
+    </div>
+
+    <!-- TAB: EQUIPMENT -->
+    <div class="tab-content" id="tab-equipment">
+      <div class="equip-section">
+        <h3>Rüstung</h3>
+        <div class="armor-grid" id="armorGrid"></div>
+      </div>
+      <div class="equip-section">
+        <h3>Primary Weapon</h3>
+        <div class="weapon-grid" id="primaryGrid"></div>
+      </div>
+      <div class="equip-section">
+        <h3>Secondary Weapon</h3>
+        <div class="weapon-grid" id="secondaryGrid"></div>
+      </div>
+      <div class="equip-section">
+        <h3>Belt Items — <span id="beltInfo" style="font-size:0.72rem;color:var(--text-dim)">0 / 2 Slots belegt</span></h3>
+        <div class="item-grid" id="itemGrid"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <div id="completionStatus" style="font-size:0.75rem;color:var(--text-dim)"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary" onclick="closeModal()">Schließen</button>
+        <button class="btn btn-primary" onclick="saveChar()">Speichern</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// GAME DATA
+// ================================================================
+const GD = {
+  branches: {
+    Recon:    { desc:"Schnell &amp; heimlich",     bonuses:{dodge:1,movement:1,will:5},       bt:"+1 Dodge, +1 Movement, +5 Will" },
+    Choir:    { desc:"Support &amp; Durchhaltevermögen", bonuses:{morale:1,evasion:1,hp:2,stamina:5}, bt:"+1 Morale, +1 EVA, +2 HP, +5 Stamina" },
+    Tactical: { desc:"Koordiniert &amp; präzise",  bonuses:{conceal:1,initiative:1,hp:1,will:5}, bt:"+1 Conceal, +1 Initiative, +1 HP, +5 Will" }
+  },
+  designations: {
+    Scout:    { stats:{toughness:1,hp:2,initiative:0,evasion:2,perception:0,edge:0,movement:0}, skills:{block:1,dodge:1,closeQuarters:2,firearms:0,morale:0,conceal:2}, signature:"Veiled Approach", ability:"Vanish",     desc:"Mobiler Infiltrator" },
+    Marksman: { stats:{toughness:0,hp:1,initiative:1,evasion:0,perception:2,edge:0,movement:0}, skills:{block:0,dodge:1,closeQuarters:0,firearms:3,morale:0,conceal:2}, signature:"Vital Shot",      ability:"Aim",        desc:"Präzisions-Schütze" },
+    Vanguard: { stats:{toughness:2,hp:4,initiative:0,evasion:0,perception:0,edge:1,movement:0}, skills:{block:2,dodge:0,closeQuarters:3,firearms:0,morale:1,conceal:0}, signature:"Comeback",         ability:"Grit Teeth", desc:"Frontlinien-Kämpfer" },
+    Officer:  { stats:{toughness:0,hp:2,initiative:2,evasion:0,perception:1,edge:0,movement:0}, skills:{block:0,dodge:1,closeQuarters:0,firearms:2,morale:3,conceal:0}, signature:"Rousing Speech",   ability:"Motivate",   desc:"Kommando-Spezialist" },
+    Assault:  { stats:{toughness:1,hp:2,initiative:0,evasion:2,perception:0,edge:0,movement:1}, skills:{block:1,dodge:1,closeQuarters:2,firearms:2,morale:0,conceal:0}, signature:"Quick Advance",    ability:"Aim",        desc:"Aggressiver Nahkampf" },
+    Medic:    { stats:{toughness:1,hp:2,initiative:1,evasion:0,perception:0,edge:1,movement:0}, skills:{block:2,dodge:0,closeQuarters:3,firearms:0,morale:1,conceal:0}, signature:"Revitalise",       ability:"First Aid",  desc:"Kampf-Sanitäter" }
+  },
+  sigAbilities: {
+    "Veiled Approach": { cost:"-AP | 1 Edge", desc:"Automatisch Stealth-Wurf nach Charge aus Obscured bestehen. Falls nicht Obscured: Elusive(1). Nächster Melee-Angriff bekommt minor crit: Staggering(1)." },
+    "Vital Shot":      { cost:"-AP | 1 Edge", desc:"+1 auf Attack Roll. Falls Angriff mindestens 1d6 auf dem Injury Table verursacht: +2d6 hinzufügen." },
+    "Comeback":        { cost:"-AP | 1 Edge", desc:"Nur wenn Broken oder Winded. Erhalte 10 Stamina oder 10 Will, verringere Broken oder Winded um 1." },
+    "Rousing Speech":  { cost:"1AP | 1 Edge", desc:"Verbündeter in 12+Mental Zoll. Ziel: Inspired(1) + entweder 2 Stress verwerfen oder 5 Will pro nicht verworfenem Stress." },
+    "Quick Advance":   { cost:"-AP | 1 Edge", desc:"Gratis Dash oder Hunker Down, Nimble(1). Gilt nicht als Bewegung. Kann für Disengage genutzt werden." },
+    "Revitalise":      { cost:"2AP | 1 Edge", desc:"Verbündeter in 1 Zoll: +5 HP wiederherstellen, Hardened(1) und Focus(1) erhalten." },
+    "Tactical Scan":   { cost:"1AP | 1 Edge", desc:"Alle Gegner in 24 Zoll und LoS verlieren Obscured. Nicht-Obscured Gegner: Marked(1)." }
+  },
+  abilities: {
+    "Aim":               { tier:1, desc:"3 Will: +1 auf nächsten Schuss. +2 Will je 2 Firearms-Ränge über ersten für weiteres +1. Bonus verloren bei Schaden." },
+    "Athletics":         { tier:1, desc:"3 Stamina beim Springen/Klettern: +2 Sprungweite oder erste 2 Zoll beim Klettern wie Normalgelände." },
+    "Avoidance":         { tier:1, desc:"1AP, Trigger: nach Run. 5 Stamina, Conceal-Wurf (12+Marked). Nimble(1). Minor crit: Nimble(2). Major: Nimble(2)+Accurate(2)." },
+    "Bolster":           { tier:1, desc:"1AP, 3 Will. Morale-Wurf. Verbündeter in 6+Mental Zoll: Hardened(1). Minor crit: Hardened(2). Major: Hardened(2)+Focused(2)." },
+    "Devastate":         { tier:1, desc:"Trigger: nach CQB-Treffer. 3 Stamina: +1 Shred. +2 Will je 2 CQ-Ränge für weiteres +1 Shred." },
+    "Exploit":           { tier:1, desc:"Trigger: vor Firearms-Wurf gegen Marked. 3 Will: Pierce(1). Falls Injury Roll: +3." },
+    "First Aid":         { tier:1, desc:"3 Will bei Verbandszeug etc.: +1 Stack Poison/Bleed/Infected entfernen. Revive Kits: +2 HP. Verbände: 3 HP einmal pro Mission." },
+    "Grit Teeth":        { tier:1, desc:"Trigger: vor Injury-Wurf. 5 Stamina: −3 Injury-Wurf. Bis zu Physical HP zahlen für je −1. Einmal pro Mission." },
+    "Lunge":             { tier:1, desc:"5 Stamina: Falls Waffe Opener hat und Engage benutzt wurde, gilt Opener als wäre Charge benutzt worden." },
+    "Mark Target":       { tier:1, desc:"1AP, 5 Will. Ziel in LoS, 18+Mental Zoll, nicht Obscured: Marked(1)." },
+    "Motivate":          { tier:1, desc:"1AP, 5 Will. Morale-Wurf (10+Anzahl). Jeder Verbündeter in 12+Mental Zoll: −1 Stress. Minor crit: −2. Major: −2+Inspired(1)." },
+    "Pump Up":           { tier:1, desc:"1AP, 5 Stamina. CQ-Wurf (12). Strengthened(1). Minor crit: Strengthened(2). Major: Strengthened(2)+Nimble(1)." },
+    "Quickstep":         { tier:1, desc:"Interrupt, Trigger: Angriff verfehlt wenn Dodge benutzt. 3 Stamina: halbe Dash-Distanz bewegen." },
+    "Riposte":           { tier:1, desc:"Interrupt, Trigger: Angriff verfehlt wenn Block benutzt. 3 Stamina: gratis Disengagement-Angriff mit −2." },
+    "Selfless Leadership":{ tier:1, desc:"1AP. Verbündeter in 12+Mental Zoll: (Mental+2) Will übertragen. Einmal pro Runde pro Charakter." },
+    "Vanish":            { tier:1, desc:"1AP, 5 Stamina. Conceal-Wurf wenn in Deckung, kein direktes LoS. Schwierigkeit 10 (hard) / 12 (light). Erfolg: Obscured. Minor crit: +Nimble(1). Major: +Nimble(1)+Inspired(1)." }
+  },
+  passives: {
+    "Brutal":              { desc:"CQ-Angriffe: minor crit: Bleed(1). Einmal pro Mission." },
+    "Collected":           { desc:"2 Stress verwerfen. Einmal pro Mission." },
+    "Centered":            { desc:"Mission Start: Focus(2)." },
+    "Energy Conservation": { desc:"Falls Ability mit Action Roll fehlgeschlagen: 1 Stamina oder 1 Will zurückerhalten." },
+    "Euphoric":            { desc:"Mission Start: Inspired(1)." },
+    "Fast":                { desc:"Dash-Distanz +1 Zoll." },
+    "Hard to Kill":        { desc:"Injury Rolls gegen dich −2." },
+    "Low Profile":         { desc:"Mission Start: Elusive(1)." },
+    "Priority Target":     { desc:"Mission Start: Wähle Ziel. Ziel: Marked(1)." },
+    "Relentless":          { desc:"Kosten des zweiten CQ-Angriffs pro Runde −1." },
+    "Resilient":           { desc:"Mission Start: Hardened(2)." },
+    "Second Wind":         { desc:"Zusätzliche Nutzung von Recuperate." },
+    "Suregrip":            { desc:"Recoil des ersten Schusses in einem Burst −1." },
+    "Veteran":             { desc:"Mission Start: Focus(1), Hardened(1), Nimble(1)." }
+  },
+  weapons: {
+    "THOR (MAPL-9-SSP)":    { type:"Pistol",     cat:["primary","secondary"],
+      attacks:[{name:"Single Shot",ap:"1AP",dmg:"6/+2/+4",shred:1,mod:"—",type:"Projektil",range:"PB:0-4 | SR:5-8 | LR:9-16"}],
+      traits:["Point Blank","Pierce 1"], ammo:6 },
+    "HEIMDALL (MAPL-10-SG)":{ type:"Shotgun",    cat:["primary"],
+      attacks:[{name:"Single Shot",ap:"1AP",dmg:"5/+2/+4",shred:2,mod:"—",type:"Projektil",range:"PB:0-8 | SR:9-16"}],
+      traits:["Block","Point Blank","minor crit: Shred+2"], ammo:8 },
+    "VALKYR (MAPL-5-AR)":   { type:"Sturmgewehr", cat:["primary"],
+      attacks:[{name:"Single Shot",ap:"1AP",dmg:"5/+2/+4",shred:1,mod:"—",type:"Projektil",range:"SR:0-12 | LR:12-24"},
+               {name:"Burst Fire",ap:"3AP [3×]",dmg:"5/+2/+4",shred:2,mod:"Recoil(−1,−3,−5)",type:"Projektil",range:"SR:0-12 | LR:12-24"}],
+      traits:["Block","Steady","Terrifying(BF)"], ammo:18 },
+    "SLEIPNIR (MAPL-7-CAR)":{ type:"Karabiner",  cat:["primary"],
+      attacks:[{name:"Single Shot",ap:"1AP",dmg:"7/+3/+5",shred:1,mod:"—",type:"Projektil",range:"SR:0-12 | LR:13-24"},
+               {name:"Rifle Whip",ap:"1AP",dmg:"3/+2/+4",shred:0,mod:"—",type:"Stumpf",range:"CQB"}],
+      traits:["Block","Steady"], ammo:12 },
+    "MJÖLNIR (MAPL-4-LMG)": { type:"LMG",        cat:["primary"],
+      attacks:[{name:"Burst Fire",ap:"3AP [3×]",dmg:"4/+2/+4",shred:1,mod:"Recoil(−2/−4/−6)",type:"Projektil",range:"DZ:0-5 | SR:6-18 | LR:19-30"},
+               {name:"Full Auto",ap:"3AP [3×]",dmg:"6/+2/+4",shred:2,mod:"Recoil(−1/−3/−5)",type:"Projektil",range:"DZ:0-5 | SR:6-18 | LR:19-30"}],
+      traits:["Block","Gap Hammer","Pierce 1","Set Up(light:−3/+1)","Terrifying","Wastefull(FA)"], ammo:30 },
+    "ODIN (MAPL-10-PR)":    { type:"Präzisionsgewehr", cat:["primary"],
+      attacks:[{name:"Single Shot",ap:"2AP",dmg:"8/+4/+6",shred:1,mod:"—",type:"Projektil",range:"DZ:0-3 | SR:4-24 | LR:25-40"}],
+      traits:["Block","Deadzone","Gruesome(1)","Keen 2","Scoped(+2)","Set Up(light:−2/0)"], ammo:5 },
+    "TYRFING (Kampfmesser)":{ type:"Messer",     cat:["primary","secondary"],
+      attacks:[{name:"Stab",ap:"1AP",dmg:"4/+2/+4",shred:1,mod:"—",type:"Stich",range:"Melee"}],
+      traits:["Quick","Pierce 1"], ammo:"—" },
+    "GRAM (Carbonschwert)": { type:"Schwert",    cat:["primary","secondary"],
+      attacks:[{name:"Quickstrike (Combo)",ap:"1AP|2 Sta",dmg:"5/+3/+5",shred:2,mod:"—",type:"Schnitt",range:"CQB"},
+               {name:"Slice (Opener)",ap:"1AP|3 Sta",dmg:"5/+3/+5",shred:2,mod:"+2 Shred",type:"Schnitt",range:"CQB"}],
+      traits:["Quick","Keen 1","Breaching:+2 Dmg"], ammo:"—" }
+  },
+  armor: {
+    "PLSA Recon":       { integrity:[40,30,20,10],      absorb:["2(3)","2(3)","1(2)","0(1)"],               deflect:[1,0,0,0],     hardness:[0,0,0,0],     traits:["Protection(Projektil;1)","Concealing(1)"], beltSlots:3 },
+    "PACF Small Arms":  { integrity:[50,40,30,20,10],   absorb:["2(3)","2(3)","1(2)","1(2)","0(1)"],       deflect:[2,1,1,0,0],   hardness:[1,1,0,0,0],   traits:["Protection(Projektil;1)"], beltSlots:2 },
+    "HARP Tactical":    { integrity:[60,50,40,30,20,10],absorb:["3(4)","2(3)","2(3)","1(2)","1(2)","0(1)"],deflect:[2,2,1,1,0,0], hardness:[1,1,1,0,0,0], traits:["Protection(Projektil;1)","Heavy(1)","Cumbersome(1)"], beltSlots:2 }
+  },
+  items: {
+    "Amphetamine":  { cost:"1AP", desc:"Accelerated(3).",          small:true },
+    "Antidote":     { cost:"1AP", desc:"−1 Stack Poison.",         small:true },
+    "Bandages":     { cost:"1AP", desc:"−1 Stack Bleed.",          small:true },
+    "Magazine":     { cost:"−AP", desc:"Reload.",                  small:false },
+    "MedKit":       { cost:"2AP", desc:"Wound behandeln.",         small:false },
+    "Painkillers":  { cost:"1AP", desc:"+3 HP, +10 Sta, +10 San.", small:true },
+    "Repairkit":    { cost:"2AP", desc:"+10 Integrity zu Rüstung.",small:false },
+    "Revive Kit":   { cost:"2AP", desc:"Bewusstlose wiederbeleben (1 HP).", small:false },
+    "Steroids":     { cost:"1AP", desc:"Strengthened(3).",         small:true },
+    "Virophage":    { cost:"1AP", desc:"−1 Stack Infected.",       small:true }
+  }
+};
+
+const SKILLS = ['block','dodge','closeQuarters','firearms','morale','conceal'];
+const SKILL_LBL = {block:'Block',dodge:'Dodge',closeQuarters:'Close Quarters',firearms:'Firearms',morale:'Morale',conceal:'Conceal'};
+
+// ================================================================
+// STATE
+// ================================================================
+let chars = [null,null,null,null];
+let EI = null; // edit index
+let EC = null; // edit character copy
+
+function defChar(){
+  return {name:'',branch:null,designation:null,physical:1,mobility:1,mental:1,drill:null,finalize:null,passive:null,extraAbility:null,armor:null,primaryWeapon:null,secondaryWeapon:null,beltItems:[]};
+}
+
+// ================================================================
+// CALC
+// ================================================================
+function calcChar(c){
+  if(!c) return null;
+  const phy=c.physical,mob=c.mobility,men=c.mental;
+  let s={stamina:25+phy*10,evasion:10+mob,will:25+men*10,perception:men,movement:5+Math.floor(mob/2),initiative:5+men,toughness:3,hp:10+phy*5,edge:3,ap:3,rp:1};
+  let sk={block:0,dodge:0,closeQuarters:0,firearms:0,morale:0,conceal:0};
+
+  if(c.branch){
+    const b=GD.branches[c.branch].bonuses;
+    s.evasion+=(b.evasion||0); s.hp+=(b.hp||0); s.stamina+=(b.stamina||0);
+    s.will+=(b.will||0); s.movement+=(b.movement||0); s.initiative+=(b.initiative||0);
+    sk.dodge+=(b.dodge||0); sk.morale+=(b.morale||0); sk.conceal+=(b.conceal||0);
+  }
+  if(c.designation){
+    const d=GD.designations[c.designation];
+    Object.entries(d.stats).forEach(([k,v])=>{ if(k in s) s[k]+=v; });
+    Object.entries(d.skills).forEach(([k,v])=>{ if(k in sk) sk[k]+=v; });
+  }
+  if(c.drill && sk[c.drill]!==undefined) sk[c.drill]+=1;
+  if(c.finalize && sk[c.finalize]!==undefined) sk[c.finalize]+=1;
+  if(c.armor){
+    const a=GD.armor[c.armor];
+    a.traits.forEach(t=>{
+      const mH=t.match(/Heavy\((\d+)\)/); if(mH) s.movement=Math.max(0,s.movement-parseInt(mH[1]));
+      const mC=t.match(/Concealing\((\d+)\)/); if(mC) sk.conceal+=parseInt(mC[1]);
+    });
+  }
+  return {...s,skills:sk};
+}
+
+function allocLeft(c){ return 3-(c.physical-1)-(c.mobility-1)-(c.mental-1); }
+
+// ================================================================
+// ARMY RENDER
+// ================================================================
+function renderArmy(){
+  const g=document.getElementById('armyGrid');
+  g.innerHTML='';
+  chars.forEach((ch,i)=>{
+    const div=document.createElement('div');
+    div.className='char-card'+(ch?'':' empty');
+    div.onclick=()=>openEditor(i);
+    if(ch&&ch.name){
+      const st=calcChar(ch);
+      const desig=ch.designation||'—'; const branch=ch.branch||'—';
+      div.innerHTML=`
+        <div class="char-card-header">
+          <div class="slot-num">Slot ${i+1}</div>
+          <div class="char-name">${esc(ch.name)}</div>
+          <div class="char-class">${desig} · ${branch}</div>
+        </div>
+        <div class="char-card-body">
+          <div class="stat-grid">
+            <div class="stat-row"><span class="lbl">HP</span><span class="val">${st.hp}</span></div>
+            <div class="stat-row"><span class="lbl">STM</span><span class="val">${st.stamina}</span></div>
+            <div class="stat-row"><span class="lbl">EVA</span><span class="val">${st.evasion}</span></div>
+            <div class="stat-row"><span class="lbl">WILL</span><span class="val">${st.will}</span></div>
+            <div class="stat-row"><span class="lbl">MOV</span><span class="val">${st.movement}"</span></div>
+            <div class="stat-row"><span class="lbl">INIT</span><span class="val">${st.initiative}</span></div>
+            <div class="stat-row"><span class="lbl">TOUGH</span><span class="val">${st.toughness}</span></div>
+            <div class="stat-row"><span class="lbl">EDGE</span><span class="val">${st.edge}</span></div>
+          </div>
+        </div>
+        <div class="char-card-footer">
+          ${ch.primaryWeapon?`<span class="tag">${ch.primaryWeapon.split(' ')[0]}</span>`:''}
+          ${ch.secondaryWeapon?`<span class="tag">${ch.secondaryWeapon.split(' ')[0]}</span>`:''}
+          ${ch.armor?`<span class="tag">${ch.armor}</span>`:''}
+          ${ch.passive?`<span class="tag">${ch.passive}</span>`:''}
+        </div>`;
+    } else {
+      div.innerHTML=`<div class="add-char-btn"><div class="plus">+</div><span>Slot ${i+1} — Klicken zum Erstellen</span></div>`;
+    }
+    g.appendChild(div);
+  });
+}
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ================================================================
+// EDITOR
+// ================================================================
+function openEditor(i){
+  EI=i; EC=chars[i]?JSON.parse(JSON.stringify(chars[i])):defChar();
+  document.getElementById('modalTitle').textContent=`Charakter — Slot ${i+1}`;
+  document.getElementById('delBtn').style.display=chars[i]?'block':'none';
+  switchTab('identity');
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); EI=null; EC=null; }
+function saveChar(){ if(EI!==null){ chars[EI]=JSON.parse(JSON.stringify(EC)); renderArmy(); closeModal(); } }
+function deleteChar(){ if(EI!==null){ chars[EI]=null; renderArmy(); closeModal(); } }
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+  document.querySelectorAll('.tab-content').forEach(x=>x.classList.toggle('active',x.id==='tab-'+t));
+  if(t==='identity') renderIdentity();
+  if(t==='stats') renderStats();
+  if(t==='abilities') renderAbilities();
+  if(t==='equipment') renderEquipment();
+  updateCompletion();
+}
+
+function updateCompletion(){
+  const s=document.getElementById('completionStatus');
+  if(!EC){s.innerHTML='';return;}
+  const items=[
+    {ok:!!EC.name, label:'Name'},
+    {ok:!!EC.branch, label:'Branch'},
+    {ok:!!EC.designation, label:'Designation'},
+    {ok:allocLeft(EC)===0, label:'Stats'},
+    {ok:!!EC.drill, label:'Drill'},
+    {ok:!!EC.passive, label:'Passive'},
+    {ok:!!EC.extraAbility, label:'Ability'},
+    {ok:!!EC.armor, label:'Rüstung'},
+    {ok:!!EC.primaryWeapon, label:'Primary Weapon'}
+  ];
+  s.innerHTML=items.map(it=>`<span style="margin-right:8px"><span class="${it.ok?'complete-dot':'incomplete-dot'}"></span>${it.label}</span>`).join('');
+}
+
+// ---- IDENTITY ----
+function renderIdentity(){
+  document.getElementById('charName').value=EC.name||'';
+  const bg=document.getElementById('branchGrid');
+  bg.innerHTML=Object.entries(GD.branches).map(([k,b])=>`
+    <div class="select-card${EC.branch===k?' selected':''}" onclick="EC.branch='${k}';renderIdentity();">
+      <h4>${k}</h4><p>${b.desc}</p><div class="bonuses">${b.bt}</div>
+    </div>`).join('');
+  const dg=document.getElementById('desigGrid');
+  dg.innerHTML=Object.entries(GD.designations).map(([k,d])=>{
+    const sb=Object.entries(d.skills).filter(([,v])=>v>0).map(([sk,v])=>`+${v} ${SKILL_LBL[sk]}`).join(', ');
+    const stb=Object.entries(d.stats).filter(([,v])=>v>0).map(([k,v])=>`+${v} ${k.toUpperCase()}`).join(', ');
+    return `<div class="select-card${EC.designation===k?' selected':''}" onclick="EC.designation='${k}';renderIdentity();renderAbilities();">
+      <h4>${k}</h4><p>${d.desc}</p>
+      <div class="bonuses">${stb}${stb&&sb?' | ':''}${sb}</div>
+      <div class="sig">⚡ ${d.signature} · ${d.ability}</div>
+    </div>`;
+  }).join('');
+  updateCompletion();
+}
+
+// ---- STATS ----
+function renderStats(){
+  document.getElementById('allocLeft').textContent=allocLeft(EC);
+  ['physical','mobility','mental'].forEach(s=>document.getElementById('v-'+s).textContent=EC[s]);
+  const st=calcChar(EC);
+
+  document.getElementById('derivedPanel').innerHTML=[
+    {n:'HP',        v:st.hp,        f:`10 + PHY×5`},
+    {n:'Stamina',   v:st.stamina,   f:`25 + PHY×10`},
+    {n:'Will',      v:st.will,      f:`25 + MEN×10`},
+    {n:'Evasion',   v:st.evasion,   f:`10 + MOB`},
+    {n:'Movement',  v:st.movement+'"', f:`5 + MOB/2`},
+    {n:'Initiative',v:st.initiative,f:`5 + MEN`},
+    {n:'Perception',v:st.perception,f:`= MEN`},
+    {n:'Toughness', v:st.toughness, f:`Basis 3`},
+    {n:'Edge',      v:st.edge,      f:`Basis 3`},
+  ].map(d=>`<div class="stat-box"><div class="sn">${d.n}</div><div class="sv">${d.v}</div><div class="sf">${d.f}</div></div>`).join('');
+
+  document.getElementById('skillsPanel').innerHTML=SKILLS.map(sk=>`
+    <div class="skill-box"><div class="sk-n">${SKILL_LBL[sk]}</div><div class="sk-v">${st.skills[sk]}</div></div>`).join('');
+
+  // Drill
+  const rawFa=st.skills.firearms-(EC.drill==='firearms'?1:0);
+  const rawCq=st.skills.closeQuarters-(EC.drill==='closeQuarters'?1:0);
+  document.getElementById('dv-firearms').textContent=rawFa+(EC.drill==='firearms'?' → '+(rawFa+1):'');
+  document.getElementById('dv-cq').textContent=rawCq+(EC.drill==='closeQuarters'?' → '+(rawCq+1):'');
+  document.getElementById('drill-firearms').classList.toggle('selected',EC.drill==='firearms');
+  document.getElementById('drill-cq').classList.toggle('selected',EC.drill==='closeQuarters');
+
+  // Finalize
+  document.getElementById('finalizeGrid').innerHTML=SKILLS.map(sk=>{
+    const v=st.skills[sk]; const wouldBe5=v>=4&&EC.finalize!==sk;
+    return `<div class="fin-btn${EC.finalize===sk?' selected':''}${wouldBe5?' at-max':''}" onclick="setFin('${sk}')">
+      <div class="fn">${SKILL_LBL[sk]}</div><div class="fv">${v}${EC.finalize===sk?' ✓':''}</div>
+    </div>`;
+  }).join('');
+  updateCompletion();
+}
+
+function adjStat(s,d){
+  const nv=EC[s]+d; if(nv<1||nv>3) return;
+  if(d>0&&allocLeft(EC)<=0) return;
+  EC[s]=nv; renderStats();
+}
+function setDrill(sk){ EC.drill=EC.drill===sk?null:sk; renderStats(); }
+function setFin(sk){
+  const st=calcChar(EC); if(st.skills[sk]>=4&&EC.finalize!==sk) return;
+  EC.finalize=EC.finalize===sk?null:sk; renderStats();
+}
+
+// ---- ABILITIES ----
+function renderAbilities(){
+  const sigEl=document.getElementById('sigDisplay');
+  const deEl=document.getElementById('desigAbDisplay');
+  if(EC.designation){
+    const d=GD.designations[EC.designation];
+    const sig=GD.sigAbilities[d.signature];
+    sigEl.innerHTML=`<div class="fixed-ability"><h4>${d.signature}</h4>${sig?`<div class="cost">${sig.cost}</div><p>${sig.desc}</p>`:''}</div>`;
+    const ab=GD.abilities[d.ability];
+    deEl.innerHTML=`<div class="fixed-ability" style="border-color:var(--accent2)"><h4 style="color:var(--accent2)">${d.ability}</h4>${ab?`<p>${ab.desc}</p>`:''}</div>`;
+  } else {
+    sigEl.innerHTML=`<div class="fixed-ability" style="opacity:0.4"><p>Erst Designation wählen</p></div>`;
+    deEl.innerHTML=`<div class="fixed-ability" style="opacity:0.4"><p>Erst Designation wählen</p></div>`;
+  }
+
+  const cpd=document.getElementById('chosenPassiveDisplay');
+  cpd.innerHTML=EC.passive?`<strong style="color:var(--accent)">${EC.passive}</strong> — ${GD.passives[EC.passive].desc}`:'<span style="color:var(--text-dim)">Noch keine gewählt</span>';
+  const cad=document.getElementById('chosenAbDisplay');
+  cad.innerHTML=EC.extraAbility?`<strong style="color:var(--accent2)">${EC.extraAbility}</strong> — ${GD.abilities[EC.extraAbility].desc}`:'<span style="color:var(--text-dim)">Noch keine gewählt</span>';
+
+  document.getElementById('passivesList').innerHTML=Object.entries(GD.passives).map(([n,p])=>`
+    <div class="ability-item${EC.passive===n?' selected':''}" onclick="EC.passive=EC.passive==='${n}'?null:'${n}';renderAbilities();">
+      <h4>${esc(n)}</h4><p>${p.desc}</p>
+    </div>`).join('');
+
+  const desigAb=EC.designation?GD.designations[EC.designation].ability:null;
+  document.getElementById('abilitiesGrid').innerHTML=Object.entries(GD.abilities).map(([n,a])=>{
+    const isDesig=n===desigAb;
+    return `<div class="ability-item${EC.extraAbility===n?' selected':''}${isDesig?' disabled':''}" onclick="selectAbility('${n}')">
+      <h4>${esc(n)} ${isDesig?'<span style="color:var(--green);font-size:0.65rem">(von Designation)</span>':''}</h4>
+      <p>${a.desc}</p>
+    </div>`;
+  }).join('');
+  updateCompletion();
+}
+
+// ---- EQUIPMENT ----
+function renderEquipment(){
+  // Armor
+  document.getElementById('armorGrid').innerHTML=Object.entries(GD.armor).map(([n,a])=>`
+    <div class="armor-card${EC.armor===n?' selected':''}" onclick="EC.armor=EC.armor==='${n}'?null:'${n}';renderEquipment();">
+      <h4>${n}</h4>
+      <div style="font-size:0.68rem;color:var(--text-dim);margin-bottom:4px">Integrity: ${a.integrity[0]} | Absorb: ${a.absorb[0]} | Deflect: ${a.deflect[0]}</div>
+      <div style="font-size:0.68rem;color:var(--text-dim)">Belt-Slots: ${a.beltSlots} | Hardness: ${a.hardness[0]}</div>
+      <div class="traits-row" style="margin-top:5px">${a.traits.map(t=>`<span class="trait-tag">${t}</span>`).join('')}</div>
+    </div>`).join('');
+
+  // Weapons
+  const allW=Object.entries(GD.weapons);
+  function wHtml(field){
+    return allW.map(([n,w])=>`
+      <div class="weapon-card${EC[field]===n?' selected':''}" onclick="EC['${field}']=EC['${field}']==='${n}'?null:'${n}';renderEquipment();">
+        <h4>${esc(n)} <span style="font-size:0.63rem;color:var(--text-dim)">[${w.type}]</span></h4>
+        <div style="font-size:0.66rem;color:var(--text-dim);margin-bottom:4px">Ammo: ${w.ammo}</div>
+        ${w.attacks.map(a=>`<div class="atk-row"><span class="atk-name">${a.name}</span> · ${a.ap} · DMG: ${a.dmg} · Shred:${a.shred}${a.mod!=='—'?' · <span style="color:var(--danger)">'+a.mod+'</span>':''}<br><span style="color:var(--text-dim);font-size:0.62rem">${a.range}</span></div>`).join('')}
+        <div class="traits-row">${w.traits.map(t=>`<span class="trait-tag">${t}</span>`).join('')}</div>
+      </div>`).join('');
+  }
+  document.getElementById('primaryGrid').innerHTML=wHtml('primaryWeapon');
+  document.getElementById('secondaryGrid').innerHTML=wHtml('secondaryWeapon');
+
+  // Items
+  const beltMax=EC.armor&&GD.armor[EC.armor]?GD.armor[EC.armor].beltSlots:2;
+  const used=EC.beltItems.length;
+  document.getElementById('beltInfo').textContent=`${used} / ${beltMax} Slots belegt`;
+  document.getElementById('itemGrid').innerHTML=Object.entries(GD.items).map(([n,it])=>{
+    const sel=EC.beltItems.includes(n);
+    const full=!sel&&used>=beltMax;
+    return `<div class="item-card${sel?' selected':''}${full?' belt-full':''}" onclick="toggleItem('${n}')">
+      <h4>${esc(n)}</h4><div class="ic">${it.cost}</div><p>${it.desc}${it.small?' <em>(Small)</em>':''}</p>
+    </div>`;
+  }).join('');
+  updateCompletion();
+}
+
+function toggleItem(n){
+  const idx=EC.beltItems.indexOf(n);
+  const beltMax=EC.armor&&GD.armor[EC.armor]?GD.armor[EC.armor].beltSlots:2;
+  if(idx>=0){ EC.beltItems.splice(idx,1); }
+  else if(EC.beltItems.length<beltMax){ EC.beltItems.push(n); }
+  renderEquipment();
+}
+
+function selectAbility(n){
+  if(!EC) return;
+  const desigAb=EC.designation?GD.designations[EC.designation].ability:null;
+  if(n===desigAb) return;
+  EC.extraAbility=EC.extraAbility===n?null:n;
+  renderAbilities();
+}
+
+// ================================================================
+// IMPORT / EXPORT / RESET
+// ================================================================
+function doExport(){
+  const blob=new Blob([JSON.stringify(chars,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='project_rebirth_roster.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+function doImport(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json';
+  inp.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=ev=>{ try{ const d=JSON.parse(ev.target.result); if(Array.isArray(d)&&d.length===4){ chars=d; renderArmy(); } else alert('Ungültige Datei'); } catch(e){ alert('Fehler beim Einlesen'); } };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function resetAll(){
+  if(confirm('Alle Charaktere zurücksetzen?')){ chars=[null,null,null,null]; renderArmy(); }
+}
+
+// ================================================================
+// ONCLICK HELPERS (called from inline handlers)
+// ================================================================
+// These are referenced via string in onclick, need to be globally accessible
+window.adjStat=adjStat; window.setDrill=setDrill; window.setFin=setFin;
+window.toggleItem=toggleItem;
+
+// ================================================================
+// INIT
+// ================================================================
+renderArmy();
+</script>
+</body>
+</html>
